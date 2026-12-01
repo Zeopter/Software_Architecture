@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>校园二手交易智能匹配平台原型</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f3f5f5;color:#182923;font:17px "Microsoft YaHei",sans-serif} header{background:#193d33;color:white;padding:18px 28px;display:flex;align-items:center;gap:20px;justify-content:space-between} select,input,button,textarea{font:inherit} header select{max-width:180px} .wrap{display:grid;grid-template-columns:188px minmax(0,980px);margin:0 auto;max-width:1260px;gap:24px;padding:24px} nav{display:grid;align-content:start;gap:5px} a{color:#193d33} nav a{padding:8px 12px;text-decoration:none;border-radius:6px} nav a[aria-current]{background:#d9e9e1;font-weight:bold} main{background:white;padding:24px 30px;border:1px solid #cbd6d0;border-radius:10px;min-height:510px} h1{margin:0 0 14px;font-size:29px} h2{font-size:21px;margin:8px 0} p{margin:10px 0;line-height:1.6} button{background:#205744;color:white;border:1px solid #205744;border-radius:6px;padding:8px 14px;cursor:pointer;margin:5px 6px 5px 0} button.alt{background:white;color:#205744} :focus-visible{outline:3px solid #a15b00;outline-offset:2px} input,select,textarea{padding:8px 10px;border:1px solid #677f74;border-radius:5px;background:white;color:#182923} label{display:block;margin:9px 0} textarea,input[type=text]{width:min(100%,540px)} .card{padding:14px 16px;border:1px solid #cbd6d0;border-radius:8px;margin:12px 0} .notice{background:#fff0d5;padding:9px 12px;border-left:4px solid #a15b00} .muted{color:#4c6359;font-size:15px} .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center} small{font-size:14px} @media(max-width:670px){.wrap{display:block;padding:12px} nav{display:flex;overflow:auto;margin-bottom:12px} nav a{white-space:nowrap} header{flex-wrap:wrap;padding:12px} main{padding:16px}}
+</style></head><body>
+<header><strong>校园二手交易</strong><small>交互原型 · 示例数据</small><div class="row"><label>演示角色 <select id="role"><option>买家</option><option>卖家</option><option>管理员</option></select></label><button class="alt" id="reset">重置</button></div></header>
+<div class="wrap"><nav aria-label="页面导航" id="nav"></nav><main id="main"></main></div>
+<script>
+const names=['校园认证','智能搜索','匹配结果','商品详情','拍照发布确认','求购发布','订阅与提醒','沟通与预约','个人交易与评价','管理审核'];
+const initial=()=>({role:'买家',verified:false,listed:false,demand:false,sub:'通知开启',mode:'正常',budget:40,query:'本校区 40 元以内的数据库教材',reservation:'无',buyerDone:false,sellerDone:false,review:false,messages:[],read:false,decision:''});
+let state=initial(), page=1, feedback='',draft=false, manual=false;
+const id=x=>document.getElementById(x);
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(action,label,alt=false)=>'<button data-action="'+action+'"'+(alt?' class="alt"':'')+'>'+label+'</button>';
+const link=(n,label)=>btn('go'+n,label,true);
+const card=t=>'<div class="card">'+t+'</div>';
+const options=(xs,v)=>xs.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');
+const can=x=>state.verified&&state.role===x;
+const match=()=>state.listed&&state.sub==='通知开启'&&state.demand&&state.budget>=35&&state.reservation==='无';
+const item='数据库系统概论 · 良好 · 35 元';
+function go(n){page=n;feedback='';location.hash='ui'+n; render();}
+function render(){
+ const available=state.listed&&state.budget>=35&&state.reservation==='无';
+ const booked=['待卖家确认','已确认','待复核'].includes(state.reservation);
+ const who=state.role;
+ id('role').value=who;
+ id('nav').innerHTML=names.map((n,i)=>'<a href="#ui'+(i+1)+'"'+(i+1===page?' aria-current="page"':'')+'>'+n+'</a>').join('');
+ const views={
+ 1:()=>'<p>校园认证用于核验校内交易身份。</p>'+card('<strong>认证状态</strong><p>'+(state.verified?'已认证 · 宝山校区':'待认证')+'</p>'+btn('verify','使用示例校园身份')+btn('verifyFail','演示认证失败',true))+link(2,'进入智能搜索'),
+ 2:()=>'<p>输入你要找的商品，确认预算和交接校区。</p><label>查找内容<br><input type="text" id="query" value="'+esc(state.query)+'" required></label><div class="row"><label>最高预算（元） <input id="budget" type="number" min="1" max="99999" value="'+state.budget+'"></label><div class="card">交接范围：宝山校区</div></div><label>演示条件 <select id="mode">'+options(['正常','模型超时'],state.mode)+'</select></label>'+btn('search','确认条件并查找'),
+ 3:()=>'<p>宝山校区 · ≤ '+state.budget+' 元 · 仅在售</p>'+(state.mode==='模型超时'?'<p class="notice">智能解析超时，已切换关键词检索。预算和校区条件继续生效。</p>':'')+(available?card('<h2>'+item+'</h2><p>符合预算，宝山校区可交接。卖家注明封面有折角。</p>'+link(4,'查看商品')):card('<h2>当前没有符合条件的商品</h2><p>保存预算、校区和教材类别，新商品上架后按偏好提醒。</p>'+link(6,'保存为求购')))+link(2,'修改条件'),
+ 4:()=>card('<h2>'+item+'</h2><p>宝山校区 · 卖家已认证</p><p>卖家确认：封面有折角，内页有笔记。请交接前核对实物。</p><p>状态 '+(state.reservation==='完成'?'已售':booked?'已预约':state.listed?'在售':'未发布')+'</p>'+link(8,'沟通与预约'))+link(3,'返回结果'),
+ 5:()=>'<p>卖家确认草稿字段后，商品进入在售状态。</p>'+card('<label>实物照片 <input id="photo" type="file" accept="image/*"></label>'+btn('draft','生成示例草稿')+btn('manual','手工填写 / 模型失败',true))+
+ (draft?'<label>商品名称<br><input id="itemTitle" type="text" value="'+(manual?'':'数据库系统概论')+'"></label><label>成色与瑕疵<br><input id="condition" type="text" value="'+(manual?'':'良好 · 封面有折角')+'"></label><p>教材 · 宝山校区 · 35 元</p><label><input type="checkbox" id="confirm"> 我已检查实物照片和所填信息</label>'+btn('publish','确认发布'):''),
+ 6:()=>'<p>求购类别：教材。交接范围：宝山校区。</p><label>最高预算（元） <input id="demandBudget" type="number" min="1" max="99999" value="'+state.budget+'"></label><label>有效期 <select id="expiry"><option>7天</option><option selected>14天</option><option>30天</option></select></label><label>提醒频率 <select id="frequency"><option>每次匹配</option><option selected>每日汇总</option><option>仅主动查看</option></select></label>'+btn('save','保存求购')+link(7,'查看订阅'),
+ 7:()=>state.demand?card('<h2>数据库教材 · ≤ '+state.budget+' 元</h2><p>'+state.sub+' · '+esc(state.expiry||'14天')+' · '+esc(state.frequency||'每日汇总')+'</p>'+btn('pause',state.sub==='通知开启'?'暂停通知':'恢复通知',true)+btn('close','关闭订阅',true))+(match()?card('<strong>'+(state.read?'已读 · ':'新匹配 · ')+item+'</strong><p>35 元未超过预算，交接校区一致，商品在售。</p>'+btn('read','查看匹配商品')):'<p>暂无可查看的匹配提醒。</p>'):'<p>暂无已保存的求购。</p>'+link(6,'填写求购'),
+ 8:()=>'<p>'+item+'</p>'+card('<strong>预约状态：'+state.reservation+'</strong><p>拟交接：宝山校区图书馆入口。交接前请核对实物。</p>')+
+ (state.messages.length?card(state.messages.map(m=>'<p>'+esc(m)+'</p>').join('')):'')+
+ '<label>交易留言<br><input type="text" id="message" placeholder="例如：请问有缺页吗？"></label>'+btn('message','发送')+btn('reserve','申请预约')+btn('conflict','演示并发冲突',true)+
+ (booked?btn('accept','卖家接受',true)+btn('cancel','取消预约',true)+btn('expire','演示预约过期',true)+btn('handover','确认交接'):'')+link(9,'查看交易'),
+ 9:()=>card('<h2>'+item+'</h2><p>预约状态：'+state.reservation+'</p><p>评价状态：'+(state.review?'已提交':state.reservation==='完成'?'可以评价':'交接完成后开放')+'</p>')+'<label>交易评价<br><input type="text" id="reviewText" placeholder="填写实际交接体验"></label>'+btn('review','提交评价')+link(8,'返回预约'),
+ 10:()=>who==='管理员'?card('<h2>举报单 RPT-001</h2><p>事项：商品描述争议 · '+(state.decision||'待审核')+'</p>'+btn('approve','记录处置')+btn('reject','驳回并记录',true)):'<p class="notice">当前角色无审核权限。选择管理员演示审核。</p>'
+ };
+ id('main').innerHTML='<div class="muted">UI'+String(page).padStart(2,'0')+'</div><h1>'+names[page-1]+'</h1>'+views[page]()+'<div role="status" aria-live="polite">'+(feedback?'<p class="notice">'+esc(feedback)+'</p>':'')+'</div>';
+}
+function say(text){feedback=text;render();}
+function act(a){
+ if(a.startsWith('go'))return go(Number(a.slice(2)));
+ switch(a){
+ case 'verify': state.verified=true;return say('示例认证通过，可以进入交易流程。');
+ case 'verifyFail': state.verified=false;return say('认证未通过，请重试或联系校园身份服务。');
+ case 'search': {const q=id('query').value.trim(), b=+id('budget').value;if(!q||b<=0||b>99999)return say('请填写查找内容，并输入 1–99999 元预算。');Object.assign(state,{query:q,budget:b,mode:id('mode').value});return go(3);}
+ case 'draft': draft=true;manual=false;return say('已填充示例识别草稿。请逐项核对。');
+ case 'manual': draft=true;manual=true;return say('可手工补全商品名称和成色。');
+ case 'publish': if(!can('卖家'))return say('请使用已认证的卖家角色。');if(!id('itemTitle').value.trim()||!id('condition').value.trim()||!id('confirm').checked)return say('请填写名称、成色并勾选确认。');state.listed=true;return say('示例商品已发布。符合条件的求购将收到合并后的提醒。');
+ case 'save': {if(!can('买家'))return say('请先认证并切换到买家。');const b=+id('demandBudget').value;if(b<=0||b>99999)return say('请输入 1–99999 元预算。');Object.assign(state,{budget:b,demand:true,sub:id('frequency').value==='仅主动查看'?'仅主动查看':'通知开启',expiry:id('expiry').value,frequency:id('frequency').value});go(7);return say('求购已保存。');}
+ case 'pause': if(!can('买家'))return say('仅求购发起人可修改订阅。');if(state.sub==='关闭')return say('请重新保存求购。');state.sub=state.sub==='通知开启'?'暂停':'通知开启';return say('已更新提醒状态。');
+ case 'close': if(!can('买家'))return say('仅求购发起人可关闭订阅。');state.sub='关闭';return say('订阅已关闭。');
+ case 'read': state.read=true;return go(4);
+ case 'message': {const t=id('message').value.trim();if(!state.verified||whoIsAdmin()||!state.listed||!t)return say('请使用已认证的买卖方角色，并填写留言。');state.messages.push(state.role+' · '+t);return say('留言已发送。');}
+ case 'reserve': if(!can('买家')||!state.listed)return say('请使用已认证买家角色，并选择在售商品。');if(state.reservation!=='无')return say('商品已被预约或售出，请刷新最新状态。');state.reservation='待卖家确认';return say('已提交预约，等待卖家确认。');
+ case 'conflict': if(!state.listed)return say('请先发布示例商品。');if(state.reservation==='无')state.reservation='待卖家确认';return say('商品已被先到请求预约。当前请求未创建预约。');
+ case 'accept': if(!can('卖家')||state.reservation!=='待卖家确认')return say('由卖家接受待确认的预约。');state.reservation='已确认';return say('卖家已接受预约。');
+ case 'cancel': case 'expire': if(!state.verified||whoIsAdmin()||state.reservation==='待复核'||state.buyerDone||state.sellerDone)return say('已开始交接确认，请联系管理员复核。');Object.assign(state,{reservation:'无',buyerDone:false,sellerDone:false});return say(a==='cancel'?'已取消，商品恢复在售。':'预约已过期，商品恢复在售。');
+ case 'handover': if(!state.verified||whoIsAdmin()||state.reservation!=='已确认')return say('交接确认须由买卖双方在卖家接受预约后操作。');state[state.role==='买家'?'buyerDone':'sellerDone']=true;if(state.buyerDone&&state.sellerDone)state.reservation='完成';return say(state.reservation==='完成'?'双方已确认，交易完成。':'已记录本方确认，等待另一方。');
+ case 'review': if(!state.verified||whoIsAdmin()||state.reservation!=='完成'||state.review||!id('reviewText').value.trim())return say('请输入评价，且每笔已完成交易限提交一次演示评价。');state.review=true;return say('已提交评价。');
+ case 'approve': case 'reject': if(!whoIsAdmin())return say('当前角色无审核权限。');state.decision=a==='approve'?'已记录处置及审计事件':'已驳回并记录理由';return say(state.decision);
+ }
+}
+function whoIsAdmin(){return state.role==='管理员';}
+id('role').onchange=e=>{state.role=e.target.value;feedback='';render();};
+id('reset').onclick=()=>{state=initial();draft=false;manual=false;go(1);};
+id('main').onclick=e=>{const b=e.target.closest('button[data-action]');if(b)act(b.dataset.action);};
+function route(){const n=Number(location.hash.replace('#ui',''));if(n>=1&&n<=10&&page!==n){page=n;feedback='';render();}}
+window.addEventListener('hashchange',route);
+route();render();
+</script></body></html>
